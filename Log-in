@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Animated Login</title>
+  <style>
+    :root {
+      --bg1: #f7f8ff;
+      --bg2: #eef1ff;
+      --panel: #ffffff;
+      --text: #111;
+      --primary: #4f46e5;
+      --shadow: 0 30px 80px rgba(0,0,0,.12);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 700px at 20% 20%, var(--bg2), var(--bg1));
+      color: var(--text);
+      display: grid; place-items: center;
+    }
+
+    .shell {
+      width: min(1100px, 96vw);
+      height: min(680px, 96vh);
+      background: var(--panel);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      isolation: isolate;
+    }
+
+    .left {
+      background: linear-gradient(135deg, #eef1ff 0%, #e6edff 60%, #e9f7ff 100%);
+      position: relative;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    .right {
+      display: grid; place-items: center;
+      padding: clamp(16px, 3.2vw, 40px);
+      background: #fff;
+    }
+
+    .card { width: 100%; max-width: 400px; }
+
+    h1 { font-weight: 800; letter-spacing: -.02em; margin: 0 0 12px; font-size: clamp(1.25rem, 2vw, 2rem); }
+    .sub { margin: 0 0 20px; color: #555; font-size: .95rem; }
+
+    label { font-size: .9rem; color: #333; display: inline-block; margin-bottom: 6px; }
+    .field { margin-bottom: 16px; }
+
+    input[type="email"], input[type="password"] {
+      width: 100%; padding: 12px 14px;
+      border: 1.5px solid #d6daf6;
+      border-radius: 12px; outline: none; font-size: 1rem;
+      transition: border .2s, box-shadow .2s, background .2s;
+      background: #fbfbff;
+    }
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(79,70,229,.12);
+      background: #fff;
+    }
+
+    .pwd-wrap { position: relative; }
+    .toggle {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      border: 0; background: transparent; cursor: pointer;
+      font-size: 20px; line-height: 1; padding: 6px;
+    }
+    .toggle:focus-visible { outline: 2px solid var(--primary); border-radius: 8px; }
+
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 2px; margin-bottom: 16px; gap: 12px; flex-wrap: wrap;
+      font-size: .9rem;
+    }
+    .row a { color: var(--primary); text-decoration: none; }
+
+    .btn {
+      width: 100%; padding: 12px 16px; border-radius: 12px;
+      border: 0; background: var(--primary); color: #fff; font-weight: 700;
+      font-size: 1rem; cursor: pointer; transition: transform .05s ease, box-shadow .2s;
+      box-shadow: 0 12px 30px rgba(79,70,229,.35);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid #222; outline-offset: 2px; }
+
+    .msg { margin-top: 12px; font-size: .93rem; min-height: 1.4em; }
+    .ok { color: #0c8b3e; }
+    .err { color: #c52222; }
+    .hint { margin-top: 16px; color: #666; font-size: .85rem; }
+
+    /* Mobile layout */
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; border-radius: 0; box-shadow: none; }
+      .left { height: 42vh; }
+      .right { padding: 20px; }
+      .hint { font-size: .9rem; }
+    }
+    @media (max-width: 560px) {
+      .left { height: 38vh; }
+      .row { justify-content: space-between; }
+      .toggle { right: 6px; font-size: 18px; }
+    }
+
+    /* Respect reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="left" aria-hidden="true">
+      <canvas id="chars"></canvas>
+    </div>
+    <div class="right">
+      <form class="card" id="loginForm" novalidate>
+        <h1>Welcome back 👋</h1>
+        <p class="sub">Glad to see you again! My friends are watching you 👀</p>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" placeholder="you@example.com" autocomplete="username" required inputmode="email">
+        </div>
+
+        <div class="field pwd-wrap">
+          <label for="password">Password</label>
+          <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" required minlength="6">
+          <button type="button" class="toggle" id="togglePwd" aria-label="Show or hide password" aria-pressed="false" title="Show/Hide Password">👁️</button>
+        </div>
+
+        <div class="row">
+          <label><input type="checkbox" id="remember"> Remember me</label>
+          <a href="#">Forgot your password?</a>
+        </div>
+
+        <button class="btn" type="submit">Log in</button>
+        <div class="msg" id="msg" aria-live="polite"></div>
+        <p class="hint">Tip: move your cursor (or finger), focus the fields, toggle password, and submit to see the reactions.</p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =============================
+    //  ANIMATED CHARACTERS ENGINE
+    // =============================
+    const canvas = document.getElementById('chars');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      const ratio = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+      const cssW = canvas.clientWidth;
+      const cssH = canvas.clientHeight;
+      canvas.width = cssW * ratio;
+      canvas.height = cssH * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+    window.addEventListener('resize', resize, { passive: true });
+    resize();
+
+    const mouse = { x: canvas.clientWidth * 0.4, y: canvas.clientHeight * 0.5 };
+    let lookAway = false;          // when viewing password
+    let emotion = 'neutral';       // neutral | wow | superwow | shy | sad | happy
+    let emotionTimer = 0;
+
+    const chars = [
+      { x: 140, y: 180, color: '#ffd166', shape: 'blob' },
+      { x: 330, y: 260, color: '#06d6a0', shape: 'bean' },
+      { x: 220, y: 380, color: '#a78bfa', shape: 'blob' },
+      { x: 420, y: 120, color: '#ef476f', shape: 'teardrop' },
+    ];
+
+    function pointerPos(evt) {
+      const rect = canvas.getBoundingClientRect();
+      if (evt.touches && evt.touches[0]) {
+        return { x: evt.touches[0].clientX - rect.left, y: evt.touches[0].clientY - rect.top };
+      }
+      return { x: evt.clientX - rect.left, y: evt.clientY - rect.top };
+    }
+
+    // Mouse & touch tracking
+    canvas.addEventListener('mousemove', (e) => Object.assign(mouse, pointerPos(e)));
+    canvas.addEventListener('touchstart', (e) => { Object.assign(mouse, pointerPos(e)); e.preventDefault(); }, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { Object.assign(mouse, pointerPos(e)); e.preventDefault(); }, { passive: false });
+
+    function roundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x+r, y);
+      ctx.arcTo(x+w, y, x+w, y+h, r);
+      ctx.arcTo(x+w, y+h, x, y+h, r);
+      ctx.arcTo(x, y+h, x, y, r);
+      ctx.arcTo(x, y, x+w, y, r);
+      ctx.closePath();
+    }
+
+    function drawBody(cx, cy, style, mood) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.shadowColor = 'rgba(0,0,0,.15)';
+      ctx.shadowBlur = 30;
+      ctx.shadowOffsetY = 12;
+
+      // Body
+      ctx.fillStyle = style.color;
+      ctx.beginPath();
+      if (style.shape === 'blob') {
+        ctx.ellipse(0, 0, 70, 90, 0, 0, Math.PI * 2);
+      } else if (style.shape === 'bean') {
+        ctx.ellipse(0, 0, 55, 75, 0.2, 0, Math.PI * 2);
+      } else {
+        // teardrop
+        ctx.moveTo(0, -90);
+        ctx.quadraticCurveTo(70, -30, 55, 70);
+        ctx.quadraticCurveTo(0, 95, -55, 70);
+        ctx.quadraticCurveTo(-70, -30, 0, -90);
+      }
+      ctx.fill();
+
+      const faceY = -5;
+
+      // Mouth
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#222';
+      ctx.beginPath();
+      if (mood === 'sad') {
+        ctx.arc(0, faceY+30, 14, Math.PI*0.1, Math.PI*0.9, true);
+      } else if (mood === 'wow' || mood === 'superwow') {
+        ctx.arc(0, faceY+22, 10, 0, Math.PI * 2);
+      } else if (mood === 'happy') {
+        ctx.arc(0, faceY+18, 16, Math.PI*0.1, Math.PI*0.9);
+      } else if (mood === 'shy') {
+        ctx.moveTo(-10, faceY+20); ctx.lineTo(10, faceY+20);
+      } else {
+        ctx.moveTo(-10, faceY+22); ctx.lineTo(10, faceY+22);
+      }
+      ctx.stroke();
+
+      // Eyes
+      const targetX = lookAway ? (cx - (mouse.x - cx)) : mouse.x;
+      const targetY = lookAway ? (cy - (mouse.y - cy)) : mouse.y;
+      const dx = targetX - cx;
+      const dy = targetY - cy;
+      const ang = Math.atan2(dy, dx);
+      const eyeOffset = 16;
+      const pupilRadius = (mood === 'wow' ? 5 : 4);
+
+      // Eyeballs
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-eyeOffset, faceY, 12, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc( eyeOffset, faceY, 12, 0, Math.PI*2); ctx.fill();
+
+      // Pupils
+      const px = Math.cos(ang) * 6;
+      const py = Math.sin(ang) * 6;
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(-eyeOffset + px, faceY + py, pupilRadius, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc( eyeOffset + px, faceY + py, pupilRadius, 0, Math.PI*2); ctx.fill();
+
+      // Brows
+      ctx.strokeStyle = '#222'; ctx.lineWidth = 5;
+      ctx.beginPath();
+      if (mood === 'superwow') {
+        ctx.moveTo(-28, faceY-24); ctx.lineTo(-6, faceY-30);
+        ctx.moveTo(6, faceY-30); ctx.lineTo(28, faceY-24);
+      } else if (mood === 'wow') {
+        ctx.moveTo(-28, faceY-20); ctx.lineTo(-8, faceY-24);
+        ctx.moveTo(8, faceY-24); ctx.lineTo(28, faceY-20);
+      } else if (mood === 'sad') {
+        ctx.moveTo(-28, faceY-16); ctx.lineTo(-10, faceY-12);
+        ctx.moveTo(10, faceY-12); ctx.lineTo(28, faceY-16);
+      } else if (mood === 'shy') {
+        ctx.moveTo(-26, faceY-10); ctx.lineTo(-6, faceY-12);
+        ctx.moveTo(6, faceY-12); ctx.lineTo(26, faceY-10);
+      } else {
+        ctx.moveTo(-24, faceY-12); ctx.lineTo(-8, faceY-12);
+        ctx.moveTo(8, faceY-12); ctx.lineTo(24, faceY-12);
+      }
+      ctx.stroke();
+
+      // Hands (cover eyes when shy)
+      if (mood === 'shy') {
+        ctx.fillStyle = '#222';
+        roundedRect(-40, faceY-6, 24, 28, 12); ctx.fill();
+        roundedRect(16, faceY-6, 24, 28, 12); ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function currentMood() {
+      if (emotionTimer && performance.now() < emotionTimer) return emotion;
+      emotion = 'neutral'; emotionTimer = 0; return emotion;
+    }
+    function setMood(m, ms = 1200) {
+      emotion = m; emotionTimer = performance.now() + ms;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+      // Light background dots
+      ctx.fillStyle = 'rgba(255,255,255,.6)';
+      for (let i=0;i<6;i++) {
+        ctx.beginPath(); ctx.arc(80 + i*90, 80 + (i%2)*60, 26, 0, Math.PI*2); ctx.fill();
+      }
+
+      const mood = currentMood();
+      const t = performance.now()/1000; const bob = Math.sin(t*2)*4;
+      chars.forEach((c, idx) => {
+        const ox = Math.sin(t*0.8 + idx) * 8;
+        const oy = Math.cos(t*0.7 + idx) * 6 + bob;
+        drawBody(c.x + ox, c.y + oy, c, mood);
+      });
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // =============================
+    // FORM INTERACTIONS
+    // =============================
+    const email = document.getElementById('email');
+    const pwd = document.getElementById('password');
+    const togglePwd = document.getElementById('togglePwd');
+    const form = document.getElementById('loginForm');
+    const msg = document.getElementById('msg');
+
+    email.addEventListener('focus', () => setMood('wow', 1600));
+    pwd.addEventListener('focus', () => setMood('superwow', 1600));
+    email.addEventListener('blur', () => setMood('neutral', 600));
+    pwd.addEventListener('blur', () => setMood('neutral', 600));
+
+    // Validate while typing
+    email.addEventListener('input', () => {
+      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value);
+      if (ok) setMood('happy', 900);
+    });
+    pwd.addEventListener('input', () => { if (pwd.value.length >= 8) setMood('happy', 900); });
+
+    togglePwd.addEventListener('click', () => {
+      const show = pwd.getAttribute('type') === 'password';
+      pwd.setAttribute('type', show ? 'text' : 'password');
+      lookAway = show; // look away when showing
+      setMood(lookAway ? 'shy' : 'neutral', 1200);
+      togglePwd.textContent = show ? '🙈' : '👁️';
+      togglePwd.setAttribute('aria-pressed', String(show));
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      msg.textContent = ''; msg.className = 'msg';
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value);
+      const pwdOk = pwd.value.length >= 6;
+
+      if (!emailOk) { setMood('sad', 1600); msg.textContent = 'Email is not valid.'; msg.classList.add('err'); email.focus(); return; }
+      if (!pwdOk) { setMood('sad', 1600); msg.textContent = 'Password must be at least 6 characters.'; msg.classList.add('err'); pwd.focus(); return; }
+
+      setMood('happy', 1600);
+      msg.textContent = 'Nice! Logging in… (demo)'; msg.classList.add('ok');
+      setTimeout(() => { msg.textContent = '✅ Logged in (demo).'; }, 1200);
+    });
+  </script>
+</body>
+</html>
